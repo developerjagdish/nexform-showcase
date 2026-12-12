@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NEXFORM · Version lab</title>
+<style>
+*{box-sizing:border-box}body{background:#f5f5fb;color:#201c34;font:16px/1.55 system-ui;max-width:1100px;margin:auto;padding:4vw}header,.row{display:flex;align-items:center;justify-content:space-between;gap:12px}header strong{letter-spacing:.14em}h1{font-size:clamp(32px,5vw,54px);letter-spacing:-.045em;margin-bottom:0;line-height:1.15}main{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin:28px 0 18px}section{background:white;border:1px solid #dedceb;border-radius:18px;padding:24px;min-width:0}h2{font-size:21px;letter-spacing:-.02em;margin:0}small{color:#6650b6;font-weight:700;letter-spacing:.08em}p{color:#625c77}label{display:block;margin:16px 0;font-weight:600}input,textarea,select,button{font:inherit;border-radius:9px;padding:10px 13px;border:1px solid #d1ccdf;max-width:100%}input,textarea{width:100%;display:block;margin-top:6px;background:#fafafd;font-weight:400}button{background:#5335bf;color:white;border:none;cursor:pointer;font-weight:650}button:hover{background:#3a2196}header button{background:white;color:#5335bf;border:1px solid #ddd5fb}header button:hover{background:#ebe6ff}.item{padding:14px 0;border-top:1px solid #e2dfed;overflow-wrap:anywhere}.item p{margin:6px 0}#notice{color:#513494}select{padding:5px 10px}#title, #fields{overflow-wrap:anywhere}textarea{min-height:148px;resize:vertical}
+@media(max-width:740px){main{grid-template-columns:1fr}.row{flex-wrap:wrap}}
+</style>
+<header><strong>NEXFORM / LAB</strong><button id="reset">Reset demo</button></header>
+<h1>Publish a form. Keep the history.</h1>
+<p>Try the fictional workshop form, change a question and publish a new version. Earlier answers stay attached to their original questions. Everything stays in this tab.</p>
+<main>
+<section><small>01 · CREATOR</small><h2>Form editor</h2>
+<form id="editor"><label>Form name<input id="name" required maxlength="90" value="Design workshop"></label>
+<label>Questions, one per line<textarea id="questions" required maxlength="700">Which session interests you?
+What would you like to learn?</textarea></label>
+<button>Publish version</button></form></section>
+<section><div class="row"><small>02 · RESPONDENT</small><select id="version" aria-label="Published versions"></select></div>
+<h2 id="title"></h2><form id="preview"><div id="fields"></div><button>Submit example</button></form></section>
+</main><section><small>03 · REVIEW</small><h2>Responses</h2><p id="notice" role="status"></p><div id="answers"></div></section>
+<script type="module">
+import {initial,publish,submit} from './forms.mjs';
+const $=key=>document.getElementById(key);
+const node=(tag,text)=>{const item=document.createElement(tag);item.textContent=text;return item};
+let state=initial();
+function preview(){
+ const v=state.versions.find(v=>v.id===Number($('version').value));
+ $('title').textContent=v.title;
+ $('fields').replaceChildren(...v.prompts.map(q=>{
+   const label=node('label',q),input=document.createElement('input');
+   input.required=true;input.maxLength=320;input.placeholder='Type a sample answer';label.append(input);return label
+ }));
+}
+function update(){
+ const rows=state.responses.map((response,index)=>{
+  const version=state.versions.find(v=>v.id===response.version);
+  const row=node('div','');row.className='item';
+  row.append(node('b',version.title+' · v'+version.id+' · Response '+(index+1)));
+  version.prompts.forEach((q,i)=>row.append(node('p',q+' — '+response.values[i])));
+  return row;
+ });
+ $('answers').replaceChildren(...rows.reverse());
+}
+function release(){
+ try{
+  state=publish(state,state.revision,$('name').value,$('questions').value.split('\n'));
+  $('version').add(new Option('v'+state.revision,String(state.revision)));$('version').value=String(state.revision);
+  $('notice').textContent='Version '+state.revision+' is ready to try.';preview()
+ }catch(err){$('notice').textContent=err.message}
+}
+$('version').onchange=preview;
+$('editor').onsubmit=e=>{e.preventDefault();release()};
+$('preview').onsubmit=e=>{
+ e.preventDefault();
+ try{
+  state=submit(state,Number($('version').value),Array.from($('fields').querySelectorAll('input'),i=>i.value));
+  $('notice').textContent='Sample response saved in this tab.';update();preview();
+ }catch(err){$('notice').textContent=err.message}
+};
+$('reset').onclick=()=>{state=initial();$('editor').reset();$('version').replaceChildren();release();update()};
+release();
+</script></html>
